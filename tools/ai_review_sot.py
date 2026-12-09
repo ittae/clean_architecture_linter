@@ -5,7 +5,7 @@ Unified file (preferred):
   ~/.config/ittae/ai-review-engines
   First non-comment line: engine[:model][,engine[:model]...]
   Examples:
-    grok:grok-4.6,cursor:composer-2.5,claude:claude-opus-4-8,codex:gpt-5.5
+    grok:grok-4.6,cursor:composer-2.5,claude:claude-opus-4-8
     cursor,claude
 
 Legacy (fallback):
@@ -20,14 +20,14 @@ import os
 import re
 from pathlib import Path
 
-# 2026-09-24 owner: cursor takes codex's slot; codex moves last (reverses ITT-3026
-# "drop codex from review lane" — codex is now the final fallback, not dropped).
-ALLOWED = ("grok", "cursor", "claude", "codex")
-DEFAULT_ORDER = ("grok", "cursor", "claude", "codex")
+# The review engines are grok, cursor and claude, tried in that fixed order. No
+# other engine is accepted; an unknown token in a config line makes the whole
+# line invalid and the default order applies.
+ALLOWED = ("grok", "cursor", "claude")
+DEFAULT_ORDER = ("grok", "cursor", "claude")
 DEFAULT_MODELS = {
     "grok": "grok-4.5-build",
     "cursor": "composer-2.5",
-    "codex": "gpt-5.5",
     "claude": "claude-opus-4-8",
 }
 MODEL_RE = re.compile(r"^[A-Za-z0-9._:-]+$")
@@ -101,7 +101,7 @@ def parse_unified_line(line: str) -> tuple[list[str] | None, dict[str, str], str
     if not line or not line.strip():
         return None, {}, "empty"
     # Split CSV first; strip only token edges. Do NOT remove spaces inside model IDs
-    # (ITT-2477 M1: "codex:gpt 5.5" must fail MODEL_RE, not become "gpt5.5").
+    # ("claude:claude opus" must fail MODEL_RE, not become "claudeopus").
     tokens = [t.strip() for t in line.split(",") if t.strip()]
     if not tokens:
         return None, {}, "empty"

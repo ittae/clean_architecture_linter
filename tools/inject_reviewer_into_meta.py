@@ -14,7 +14,7 @@ import re
 import sys
 from typing import Any, Mapping
 
-ALLOWED_ENGINES = frozenset({"grok", "cursor", "claude", "codex"})
+ALLOWED_ENGINES = frozenset({"grok", "cursor", "claude"})
 MODEL_RE = re.compile(r"^[A-Za-z0-9._:-]+$")
 
 META_BLOCK_RE = re.compile(
@@ -168,7 +168,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--meta-json",
         help="Inline meta JSON object (mutually exclusive with --body-file for write modes)",
     )
-    parser.add_argument("--engine", default=None, help="reviewer_engine (grok|cursor|claude|codex)")
+    parser.add_argument("--engine", default=None, help="reviewer_engine (grok|cursor|claude)")
     parser.add_argument("--model", default=None, help="reviewer_model id")
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--run-attempt", default=None)

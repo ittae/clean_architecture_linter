@@ -32,11 +32,10 @@ try:
         load_unified,
     )
 except ImportError:  # pragma: no cover
-    ALLOWED = ("grok", "cursor", "claude", "codex")
+    ALLOWED = ("grok", "cursor", "claude")
     DEFAULT_MODELS = {
         "grok": "grok-4.5-build",
         "cursor": "composer-2.5",
-        "codex": "gpt-5.5",
         "claude": "claude-opus-4-8",
     }
     MODEL_RE = re.compile(r"^[A-Za-z0-9._:-]+$")
@@ -202,7 +201,6 @@ def emit_gha(result: dict) -> None:
     lines = [
         f"grok_model={models['grok']}",
         f"cursor_model={models['cursor']}",
-        f"codex_model={models['codex']}",
         f"claude_model={models['claude']}",
         f"source={result['source']}",
         f"path={result['path']}",

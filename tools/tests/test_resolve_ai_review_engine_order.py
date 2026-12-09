@@ -65,9 +65,9 @@ class TestParseOrderText(unittest.TestCase):
         self.assertEqual(err, "duplicate:grok")
 
     def test_too_many(self) -> None:
-        # Five tokens > len(ALLOWED)=4 → the length guard fires before any
+        # Four tokens > len(ALLOWED)=3 → the length guard fires before any
         # duplicate check (duplicates are covered by test_duplicate).
-        order, err = parse_order_text("grok,cursor,claude,codex,grok")
+        order, err = parse_order_text("grok,cursor,claude,grok")
         self.assertIsNone(order)
         self.assertEqual(err, "too-many")
 
@@ -257,17 +257,31 @@ class TestUnifiedOrderSoT(unittest.TestCase):
 
 
 class TestCursorSlot(unittest.TestCase):
-    """2026-09-24: cursor holds codex's former slot; codex is the last fallback."""
+    """The review engines are grok, cursor, claude; codex is not an engine."""
 
     def test_full_default_order_with_models(self) -> None:
-        order, err = parse_order_text("grok,cursor,claude,codex")
+        order, err = parse_order_text("grok,cursor,claude")
         self.assertIsNone(err)
-        self.assertEqual(order, ["grok", "cursor", "claude", "codex"])
+        self.assertEqual(order, ["grok", "cursor", "claude"])
+        self.assertEqual(list(DEFAULT_ORDER), ["grok", "cursor", "claude"])
 
-    def test_codex_before_claude_is_non_monotonic_now(self) -> None:
-        order, err = parse_order_text("codex,claude")
-        self.assertEqual(err, "non-monotonic-order")
+    def test_codex_token_is_unknown(self) -> None:
+        for line in ("codex,claude", "grok,codex", "codex"):
+            with self.subTest(line=line):
+                order, err = parse_order_text(line)
+                self.assertIsNone(order)
+                self.assertEqual(err, "unknown:codex")
+
+    def test_old_four_engine_line_is_rejected(self) -> None:
+        order, err = parse_order_text("grok,cursor,claude,codex")
         self.assertIsNone(order)
+        self.assertEqual(err, "too-many")
+
+    def test_line_with_codex_token_falls_back_to_default_order(self) -> None:
+        r = load_order(text="grok,cursor,claude,codex")
+        self.assertEqual(r["source"], "default")
+        self.assertEqual(r["order"], list(DEFAULT_ORDER))
+        self.assertTrue(str(r["warning"]).startswith("invalid-text:"))
 
     def test_json_exposes_consumer_contract(self) -> None:
         import io, json
@@ -282,7 +296,8 @@ class TestCursorSlot(unittest.TestCase):
         self.assertEqual(payload["default_order"], list(mod.DEFAULT_ORDER))
         self.assertEqual(payload["models"]["cursor"], "kimi-k2.7-code")
         self.assertEqual(payload["models"]["grok"], "grok-4.6")
-        self.assertEqual(payload["models"]["codex"], mod.DEFAULT_MODELS["codex"])
+        self.assertNotIn("codex", payload["models"])
+        self.assertNotIn("codex", payload["allowed"])
         self.assertEqual(set(payload["models"]), set(mod.ALLOWED))
         self.assertIsInstance(payload["engine_timeout_sec"], int)
         self.assertGreater(payload["engine_timeout_sec"], 0)

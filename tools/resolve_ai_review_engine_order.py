@@ -6,9 +6,9 @@ Preferred SoT (ITT-2477):
   First data line: engine[:model] CSV (models ignored here; see resolve_ai_review_model).
 
 Legacy fallback:
-  ~/.config/ittae/ai-review-engine-order — CSV of {grok,cursor,claude,codex}
+  ~/.config/ittae/ai-review-engine-order — CSV of {grok,cursor,claude}
 
-Default when missing/unreadable/invalid: grok,cursor,claude,codex
+Default when missing/unreadable/invalid: grok,cursor,claude
 
 Config errors fail open to default (do not kill the review job).
 Engine execution failures remain fail-closed in the workflow Require step.
@@ -41,12 +41,11 @@ except ImportError:  # pragma: no cover - flat embed without sibling module
     import os as _os
     import re as _re
 
-    ALLOWED = ("grok", "cursor", "claude", "codex")
-    DEFAULT_ORDER = ("grok", "cursor", "claude", "codex")
+    ALLOWED = ("grok", "cursor", "claude")
+    DEFAULT_ORDER = ("grok", "cursor", "claude")
     DEFAULT_MODELS = {
         "grok": "grok-4.5-build",
         "cursor": "composer-2.5",
-        "codex": "gpt-5.5",
         "claude": "claude-opus-4-8",
     }
 
@@ -160,7 +159,7 @@ def parse_order_text(text: str) -> tuple[list[str] | None, str | None]:
             return None, f"duplicate:{t}"
         seen.add(t)
         order.append(t)
-    # Engine steps are fixed grok→cursor→claude→codex; only DEFAULT_ORDER
+    # Engine steps are fixed grok→cursor→claude; only DEFAULT_ORDER
     # subsequences support true fallthrough without dual-run / stage wipe.
     rank = {name: i for i, name in enumerate(DEFAULT_ORDER)}
     if any(rank[order[i]] > rank[order[i + 1]] for i in range(len(order) - 1)):
@@ -397,7 +396,6 @@ def main(argv: list[str] | None = None) -> int:
         help="1/0 for primary selection",
     )
     p.add_argument("--live-cursor", default=None)
-    p.add_argument("--live-codex", default=None)
     p.add_argument("--live-claude", default=None)
     args = p.parse_args(argv)
 
@@ -411,7 +409,6 @@ def main(argv: list[str] | None = None) -> int:
     live = {
         "grok": str(args.live_grok or "0") in ("1", "true", "yes"),
         "cursor": str(args.live_cursor or "0") in ("1", "true", "yes"),
-        "codex": str(args.live_codex or "0") in ("1", "true", "yes"),
         "claude": str(args.live_claude or "0") in ("1", "true", "yes"),
     }
 
