@@ -59,8 +59,8 @@ class TestInjectReviewerFields(unittest.TestCase):
     def test_inject_review_run_from_run_id_attempt(self) -> None:
         out = inject_reviewer_fields(
             {"high": 0},
-            reviewer_engine="codex",
-            reviewer_model="gpt-5.5",
+            reviewer_engine="claude",
+            reviewer_model="claude-opus-4-8",
             run_id="32453247477",
             run_attempt=2,
         )
@@ -72,8 +72,8 @@ class TestInjectReviewerFields(unittest.TestCase):
         """run_attempt 인자가 없으면 입력 meta의 stale attempt를 review_run에 쓰지 않는다."""
         out = inject_reviewer_fields(
             {"high": 0, "run_attempt": 9},
-            reviewer_engine="codex",
-            reviewer_model="gpt-5.5",
+            reviewer_engine="claude",
+            reviewer_model="claude-opus-4-8",
             run_id="99",
         )
         self.assertEqual(out["run_id"], "99")
@@ -81,7 +81,7 @@ class TestInjectReviewerFields(unittest.TestCase):
         self.assertEqual(out["review_run"], "99-1")
 
     def test_u2_overwrite_existing_engine(self) -> None:
-        meta = {"high": 0, "reviewer_engine": "codex", "reviewer_model": "gpt-5.5"}
+        meta = {"high": 0, "reviewer_engine": "claude", "reviewer_model": "claude-opus-4-8"}
         out = inject_reviewer_fields(
             meta, reviewer_engine="grok", reviewer_model="grok-4.5"
         )
@@ -89,7 +89,7 @@ class TestInjectReviewerFields(unittest.TestCase):
         self.assertEqual(out["reviewer_model"], "grok-4.5")
 
     def test_u3_invalid_engine(self) -> None:
-        for eng in ("", "gemini", "unknown"):
+        for eng in ("", "gemini", "unknown", "codex"):
             with self.subTest(eng=eng), self.assertRaises(InjectError):
                 inject_reviewer_fields(
                     {"high": 0}, reviewer_engine=eng, reviewer_model="x"
@@ -127,10 +127,10 @@ class TestInjectReviewerFields(unittest.TestCase):
     def test_u9_idempotent(self) -> None:
         meta = {"high": 0, "medium": 0, "verdict": "PASS"}
         once = inject_reviewer_fields(
-            meta, reviewer_engine="codex", reviewer_model="gpt-5.5"
+            meta, reviewer_engine="claude", reviewer_model="claude-opus-4-8"
         )
         twice = inject_reviewer_fields(
-            once, reviewer_engine="codex", reviewer_model="gpt-5.5"
+            once, reviewer_engine="claude", reviewer_model="claude-opus-4-8"
         )
         self.assertEqual(once, twice)
 
@@ -231,9 +231,9 @@ class TestCli(unittest.TestCase):
                 "--body-file",
                 str(path),
                 "--engine",
-                "codex",
+                "claude",
                 "--model",
-                "gpt-5.5",
+                "claude-opus-4-8",
                 "--run-id",
                 "99",
                 "--run-attempt",
@@ -245,19 +245,19 @@ class TestCli(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             out_meta = json.loads(proc.stdout)
-            self.assertEqual(out_meta["reviewer_engine"], "codex")
+            self.assertEqual(out_meta["reviewer_engine"], "claude")
             self.assertEqual(out_meta["run_id"], "99")
             self.assertEqual(out_meta["review_run"], "99-1")
             body = path.read_text(encoding="utf-8")
-            self.assertIn('"reviewer_engine":"codex"', body.replace(" ", ""))
+            self.assertIn('"reviewer_engine":"claude"', body.replace(" ", ""))
 
             ok = self._run(
                 "--body-file",
                 str(path),
                 "--engine",
-                "codex",
+                "claude",
                 "--model",
-                "gpt-5.5",
+                "claude-opus-4-8",
                 "--require-only",
             )
             self.assertEqual(ok.returncode, 0, ok.stderr)

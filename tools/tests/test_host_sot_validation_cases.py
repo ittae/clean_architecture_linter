@@ -52,7 +52,7 @@ class TestInvalidEngine(unittest.TestCase):
     """H2 — unknown engine token invalidates whole unified line."""
 
     def test_h2_unknown_engine_in_unified(self) -> None:
-        order, models, err = parse_unified_line("gemini:foo,codex:gpt-5.5")
+        order, models, err = parse_unified_line("gemini:foo,claude:claude-opus-4-8")
         self.assertIsNone(order)
         self.assertEqual(models, {})
         self.assertEqual(err, "unknown:gemini")
@@ -71,20 +71,20 @@ class TestInvalidModel(unittest.TestCase):
     """H3 — bad model charset / internal space."""
 
     def test_h3_model_with_space_rejected(self) -> None:
-        order, models, err = parse_unified_line("codex:gpt 5.5")
+        order, models, err = parse_unified_line("claude:claude opus")
         self.assertIsNone(order)
         self.assertEqual(models, {})
-        self.assertEqual(err, "bad-model:codex")
+        self.assertEqual(err, "bad-model:claude")
 
     def test_h3_model_with_bang_rejected(self) -> None:
-        order, models, err = parse_unified_line("codex:bad!")
+        order, models, err = parse_unified_line("claude:bad!")
         self.assertIsNone(order)
         self.assertTrue(str(err).startswith("bad-model:"))
 
     def test_h3_empty_model_after_colon_rejected(self) -> None:
-        order, models, err = parse_unified_line("codex:,claude")
+        order, models, err = parse_unified_line("cursor:,claude")
         self.assertIsNone(order)
-        self.assertEqual(err, "bad-model:codex")
+        self.assertEqual(err, "bad-model:cursor")
 
 
 class TestPartialKeys(unittest.TestCase):
@@ -119,13 +119,13 @@ class TestPartialKeys(unittest.TestCase):
             root = Path(td)
             # force skip unified by missing/invalid: no unified file
             legacy = root / "ai-review-model"
-            legacy.write_text("codex=gpt-5.5\n# only one key\n", encoding="utf-8")
+            legacy.write_text("cursor=composer-2.9\n# only one key\n", encoding="utf-8")
             r = load_models(path=legacy, skip_unified=True)
             self.assertEqual(r["source"], "mixed")
-            self.assertEqual(r["models"]["codex"], "gpt-5.5")
+            self.assertEqual(r["models"]["cursor"], "composer-2.9")
             self.assertEqual(r["models"]["grok"], DEFAULT_MODELS["grok"])
             self.assertEqual(r["models"]["claude"], DEFAULT_MODELS["claude"])
-            self.assertEqual(r["from_file"], ["codex"])
+            self.assertEqual(r["from_file"], ["cursor"])
 
 
 class TestValidAndMonotonic(unittest.TestCase):
@@ -133,7 +133,7 @@ class TestValidAndMonotonic(unittest.TestCase):
 
     def test_h5_valid_full_live_style(self) -> None:
         line = (
-            "grok:grok-4.5,cursor:composer-2.5,claude:claude-opus-4-8,codex:gpt-5.5"
+            "grok:grok-4.5,cursor:composer-2.5,claude:claude-opus-4-8"
         )
         order, models, err = parse_unified_line(line)
         self.assertIsNone(err)
@@ -143,7 +143,6 @@ class TestValidAndMonotonic(unittest.TestCase):
             {
                 "grok": "grok-4.5",
                 "cursor": "composer-2.5",
-                "codex": "gpt-5.5",
                 "claude": "claude-opus-4-8",
             },
         )
@@ -157,7 +156,7 @@ class TestValidAndMonotonic(unittest.TestCase):
             rm = load_models(unified_path=p)
             self.assertEqual(rm["source"], "unified")
             self.assertEqual(
-                sorted(rm["from_file"]), ["claude", "codex", "cursor", "grok"]
+                sorted(rm["from_file"]), ["claude", "cursor", "grok"]
             )
             self.assertEqual(rm["models"]["grok"], "grok-4.5")
 
@@ -166,10 +165,13 @@ class TestValidAndMonotonic(unittest.TestCase):
         self.assertIsNone(order)
         self.assertEqual(err, "non-monotonic-order")
 
-    def test_h6_codex_before_grok_rejected(self) -> None:
-        order, models, err = parse_unified_line("codex,grok")
-        self.assertIsNone(order)
-        self.assertEqual(err, "non-monotonic-order")
+    def test_h6_codex_token_rejects_whole_line(self) -> None:
+        for line in ("codex,grok", "grok,claude,codex:gpt-5.5"):
+            with self.subTest(line=line):
+                order, models, err = parse_unified_line(line)
+                self.assertIsNone(order)
+                self.assertEqual(models, {})
+                self.assertEqual(err, "unknown:codex")
 
 
 class TestGithubEnvMappingContract(unittest.TestCase):
@@ -177,21 +179,21 @@ class TestGithubEnvMappingContract(unittest.TestCase):
 
     def test_emit_gha_writes_model_output_keys(self) -> None:
         # Workflow maps: grok_model→GROK_MODEL, cursor_model→CURSOR_MODEL,
-        # codex_model→CODEX_MODEL, claude_model→MODEL (historical CLAUDE env name).
+        # claude_model→MODEL (historical CLAUDE env name).
         from io import StringIO
         from unittest.mock import patch
         from resolve_ai_review_model import emit_gha
 
-        result = load_models(text="codex=gpt-5.5\n")
+        result = load_models(text="cursor=composer-2.9\n")
         buf = StringIO()
         with patch("sys.stdout", buf):
             emit_gha(result)
         out = buf.getvalue()
-        self.assertIn("codex_model=gpt-5.5", out)
+        self.assertIn("cursor_model=composer-2.9", out)
+        self.assertNotIn("codex_model", out)
         self.assertIn("grok_model=", out)
-        self.assertIn("cursor_model=", out)
         self.assertIn("claude_model=", out)
-        for eng in ("grok", "cursor", "codex", "claude"):
+        for eng in ("grok", "cursor", "claude"):
             self.assertIn(eng, DEFAULT_MODELS)
 
 
