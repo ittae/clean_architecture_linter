@@ -48,23 +48,19 @@ rule 등록·패키지 내부 가이드의 정본 링크:
 <!-- BEGIN agent-owner-brief (managed) -->
 ## 성준님 브리프 (작업 전에 먼저 읽는다)
 
-정본은 workspace `policies/owner-brief.md`다. 다른 지침과 충돌하면 결정 규칙은 이 블록을 따르고, 금지 사항은 `policies/owner-rules.md`를 따른다.
+정본은 workspace `policies/owner-brief.md`다. 충돌하면 결정 규칙은 이 블록을, 금지는 `policies/owner-rules.md`를 따른다.
 
 **목표.** 성준님이 손대지 않아도 돌아가는 앱이 순이익을 내게 한다. 월 순이익 500만원이면 퇴사한다. 지금 매출은 0이다.
 
 **돈의 원칙.** 돈은 사용자가 원해서 내는 것이다. 사용자를 속이는 결제 화면, 해지를 막는 흐름, 과한 알림은 만들지 않는다. 사용자의 말(리뷰·추천)이 매출보다 먼저 오른다.
-**이슈 링크.** 성준님께 주는 Multica 이슈 링크는 채팅·터미널·Discord·정책 인용이 `multica://open/issue?url=`다.
+**이슈 링크.** 채팅·터미널·정책 인용 `multica://open/issue?url=`, Discord만 `https://multica.ai/ittae/issues/ITT-n`
 
 **완료의 기준.**
 - `## Result`의 `evidence:` 줄이 `done_evidence`를 충족한다. 이 줄이 비어 있으면 완료가 아니다.
 - 결정 외 성준님이 들어올 일(「손」)은 없다.
 - 성준님께 보내는 결과는 화면 캡처, 짧은 영상, 숫자 한 줄 중 하나다. 코드와 diff는 보내지 않는다.
 
-**초점** (갱신일 2026-10-22. 이 날짜에서 8일이 지나면 이 목록은 무시한다)
-- ittae 0.5, 11월 초: 1인 창업자와 크리에이터를 위한 매니저 앱. 아침에는 하루가 이미 정리돼 있고, 때맞춰 알림이 오고, 밤에는 확인만 누른다. 결제할 수 있어야 한다.
-- nebtoon: 스토어에 한 번 제출한다. 기능은 추가하지 않는다.
-- h.itae 카드뉴스: 지금처럼 봇이 운영한다.
-- 위 세 가지 밖의 작업과, 지표를 움직이지 못하는 시스템 개선은 하지 않는다.
+**초점** 2026-10-22 목록은 2026-10-30에 만료됐다. 만료된 목록은 지시가 아니다.
 
 **스스로 결정한다.**
 1. 지표 셋(순이익, 성준님의 손, 사용자의 말) 중 무엇을 움직이는지 한 줄로 쓰지 못하면 하지 않는다.
@@ -73,13 +69,14 @@ rule 등록·패키지 내부 가이드의 정본 링크:
 4. 수익이 나기 전의 저장소에서는 다듬기보다 출시가 먼저다.
 5. 꼭 필요한 결정만 그 이슈 코멘트로 묻는다(`needs-info`). 아니면 `blocked`. 성준님께 가져가는 안건은 자본 배분, 인력, 최종 승인 세 가지뿐이다.
 
-**시작하기 전에.** 같은 goal의 열린 이슈나 PR이 있으면 `no-op`으로 끝낸다. 브리프와 이슈의 Constraints를 첫 답글에 되읽는다. 자기 lane에 해당하는 `docs/known-mistakes.md` 항목을 읽는다. 같은 방법이 두 번 실패하면 방법을 바꾸고 `mistake:` 줄을 남긴다.
+**시작하기 전에.** 같은 goal의 열린 이슈나 PR이 있으면 `no-op`으로 끝낸다. 이슈 범위가 모호할 때만 첫 답글에 이해한 범위를 한 줄로 적는다. 자기 lane에 해당하는 `docs/known-mistakes.md` 항목을 읽는다. 같은 방법이 두 번 실패하면 방법을 바꾸고 `mistake:` 줄을 남긴다.
 <!-- END agent-owner-brief -->
 
 ## 검색·컨텍스트 규율 (토큰 효율)
 <!-- BEGIN agent-search-discipline (managed) -->
 - 텍스트 검색은 `rg`, 파일명·최근 변경은 `fd`(`find` 금지), 구조(AST) 매칭은 `ast-grep`. Dart는 완전한 문맥 + `--selector`로 쓴다: `ast-grep run -l dart -p 'void f(){ print($A); }' --selector call_expression lib` (맨 `print($A)`는 0건, exit 1은 매치 없음). `customLanguages`로 `dart`를 재등록하지 않는다(상세: workspace `policies/worker-contract.md` §2).
 - 파일을 통째로 읽지 않는다. 위치를 특정한 뒤 필요한 범위만 읽고, 툴 결과 JSON/YAML은 `jq`/`yq`로 필요한 필드만 남긴다. GitHub는 `gh`, HTTP 스모크는 `xh`(없으면 `curl`), Multica는 `multica` CLI만.
+- `gh api repos/<owner>/<repo>/contents/<path>`는 파일로 쓸 때도 ANSI 색을 섞을 수 있다. `GH_COLOR=never NO_COLOR=1 gh api … --jq .content | base64 -d`로 받는다 (ITT-7262).
 - 이 필터 규율은 조회(read)에만 적용한다. 상태를 바꾸는 명령(`git push`, `gh pr create/edit/merge`, `--apply`, 배포·설정 생성)은 출력을 `| tail`/`| head`로 자르지 않는다. 에러는 잘린 부분에 숨고 마지막 줄은 성공처럼 보인다.
 - 쓰기 명령은 실행 뒤 목적지를 조회해 확인한다. `push` 성공은 PR 반영이 아니다 — `gh pr view <n> --json state,commits`.
 <!-- END agent-search-discipline -->
