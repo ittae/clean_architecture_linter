@@ -365,11 +365,14 @@ class _LayerDependencyVisitor extends SimpleAstVisitor<void> {
     // `contains`), which then skip layer checks.
     final fileName = normalizedPath.split('/').last;
     if (fileName == 'main.dart') return true;
+    if (normalizedPath.contains('/providers/') &&
+        fileName.endsWith('_providers.dart')) {
+      return true;
+    }
 
     const diPatterns = [
       '/providers.dart',
       '/provider.dart',
-      '/providers/',
       '/di.dart',
       '/di/',
       '/injection.dart',
