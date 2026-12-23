@@ -31,6 +31,46 @@ class TodoRepositoryImpl {}
       ]);
     });
 
+    test('reports notifier data imports and exports in providers', () async {
+      const notifier =
+          'lib/features/todo/presentation/providers/todo_notifier.dart';
+      const provider =
+          'lib/features/todo/presentation/providers/todo_provider.dart';
+      final result = await V2RuleHarness(rule: LayerDependencyRule()).analyze(
+        files: {
+          notifier: '''
+import '../../data/repositories/todo_repository_impl.dart';
+class TodoNotifier {}
+''',
+          provider: '''
+export '../../data/repositories/todo_repository_impl.dart';
+class TodoProvider {}
+''',
+          'lib/features/todo/data/repositories/todo_repository_impl.dart':
+              'class TodoRepositoryImpl {}',
+        },
+        definingFile: notifier,
+        additionalDefiningFiles: [provider],
+      );
+
+      result.expectDiagnostics([
+        const ExpectedV2Diagnostic(
+          relativePath: notifier,
+          codeName: 'layer_dependency',
+          line: 1,
+          problemMessage:
+              'Layer dependency violation: Presentation layer should not directly depend on Data layer. Found import: ../../data/repositories/todo_repository_impl.dart',
+        ),
+        const ExpectedV2Diagnostic(
+          relativePath: provider,
+          codeName: 'layer_dependency',
+          line: 1,
+          problemMessage:
+              'Layer dependency violation: Presentation layer should not directly depend on Data layer. Found export: ../../data/repositories/todo_repository_impl.dart',
+        ),
+      ]);
+    });
+
     test('allows DI imports except data models', () async {
       final result = await V2RuleHarness(rule: LayerDependencyRule()).analyze(
         files: {
