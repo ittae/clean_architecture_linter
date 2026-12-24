@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.8](https://github.com/ittae/clean_architecture_linter/compare/v2.8.7...v2.8.8) (2026-12-24)
+
+
+### Bug Fixes
+
+* Report data dependencies from notifier files ([#232](https://github.com/ittae/clean_architecture_linter/issues/232)) ([bebb7cc](https://github.com/ittae/clean_architecture_linter/commit/bebb7cc8a244594c1e4bc599709391fcbe98f42f))
+
 ## [2.8.7](https://github.com/ittae/clean_architecture_linter/compare/v2.8.6...v2.8.7) (2026-11-26)
 
 
