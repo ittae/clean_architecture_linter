@@ -103,6 +103,39 @@ class TodoModel {}
       ]);
     });
 
+    // characterization: locks current behavior; not red-first proof of this change
+    test('exempts *_providers.dart only inside a providers directory', () async {
+      const inside =
+          'lib/features/todo/presentation/providers/todo_providers.dart';
+      const outside =
+          'lib/features/todo/presentation/widgets/todo_providers.dart';
+      const source = '''
+import '../../data/repositories/todo_repository_impl.dart';
+
+final providers = <Object>[];
+''';
+      final result = await V2RuleHarness(rule: LayerDependencyRule()).analyze(
+        files: {
+          inside: source,
+          outside: source,
+          'lib/features/todo/data/repositories/todo_repository_impl.dart':
+              'class TodoRepositoryImpl {}',
+        },
+        definingFile: inside,
+        additionalDefiningFiles: [outside],
+      );
+
+      result.expectDiagnostics([
+        const ExpectedV2Diagnostic(
+          relativePath: outside,
+          codeName: 'layer_dependency',
+          line: 1,
+          problemMessage:
+              'Layer dependency violation: Presentation layer should not directly depend on Data layer. Found import: ../../data/repositories/todo_repository_impl.dart',
+        ),
+      ]);
+    });
+
     test('skips generated files', () async {
       final result = await V2RuleHarness(rule: LayerDependencyRule()).analyze(
         files: {
