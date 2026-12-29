@@ -60,7 +60,7 @@ rule 등록·패키지 내부 가이드의 정본 링크:
 - 결정 외 성준님이 들어올 일(「손」)은 없다.
 - 성준님께 보내는 결과는 화면 캡처, 짧은 영상, 숫자 한 줄 중 하나다. 코드와 diff는 보내지 않는다.
 
-**초점** 2026-10-22 목록은 2026-10-30에 만료됐다. 만료된 목록은 지시가 아니다.
+**초점** (2026-12-22 갱신) ittae 0.5.2 출시와 실제 구매 확인.
 
 **스스로 결정한다.**
 1. 지표 셋(순이익, 성준님의 손, 사용자의 말) 중 무엇을 움직이는지 한 줄로 쓰지 못하면 하지 않는다.
@@ -74,28 +74,25 @@ rule 등록·패키지 내부 가이드의 정본 링크:
 
 ## 검색·컨텍스트 규율 (토큰 효율)
 <!-- BEGIN agent-search-discipline (managed) -->
-- 텍스트 검색은 `rg`, 파일명·최근 변경은 `fd`(`find` 금지), 구조(AST) 매칭은 `ast-grep`. Dart는 완전한 문맥 + `--selector`로 쓴다: `ast-grep run -l dart -p 'void f(){ print($A); }' --selector call_expression lib` (맨 `print($A)`는 0건, exit 1은 매치 없음). `customLanguages`로 `dart`를 재등록하지 않는다(상세: workspace `policies/worker-contract.md` §2).
-- 파일을 통째로 읽지 않는다. 위치를 특정한 뒤 필요한 범위만 읽고, 툴 결과 JSON/YAML은 `jq`/`yq`로 필요한 필드만 남긴다. GitHub는 `gh`, HTTP 스모크는 `xh`(없으면 `curl`), Multica는 `multica` CLI만.
-- `gh api repos/<owner>/<repo>/contents/<path>`는 파일로 쓸 때도 ANSI 색을 섞을 수 있다. `GH_COLOR=never NO_COLOR=1 gh api … --jq .content | base64 -d`로 받는다 (ITT-7262).
-- 이 필터 규율은 조회(read)에만 적용한다. 상태를 바꾸는 명령(`git push`, `gh pr create/edit/merge`, `--apply`, 배포·설정 생성)은 출력을 `| tail`/`| head`로 자르지 않는다. 에러는 잘린 부분에 숨고 마지막 줄은 성공처럼 보인다.
-- 쓰기 명령은 실행 뒤 목적지를 조회해 확인한다. `push` 성공은 PR 반영이 아니다 — `gh pr view <n> --json state,commits`.
+- 텍스트는 `rg`, 파일명은 `fd`(`find` 금지), 구조는 `ast-grep`. `customLanguages`로 `dart`를 재등록하지 않는다. Dart 패턴: workspace `policies/guardrails.md` § Search and context discipline.
+- 파일을 통째로 읽지 않는다. JSON/YAML은 `jq`/`yq`로 거른다. GitHub는 `gh`, HTTP는 `xh`(없으면 `curl`), Multica는 `multica` CLI만.
+- `gh api …/contents/…`는 ANSI 색이 섞이니 `GH_COLOR=never NO_COLOR=1 gh api … --jq .content | base64 -d`로 받는다.
+- 상태 변경 명령(`git push`, `gh pr create/edit/merge`, `--apply`, 배포·설정 생성)은 출력을 `| tail`/`| head`로 자르지 않는다. 실행 뒤 목적지를 조회한다(`push` 성공은 PR 반영이 아니다).
 <!-- END agent-search-discipline -->
 
 ## 검증 규율 (analyze 먼저, test 나중)
 <!-- BEGIN agent-verify-discipline (managed) -->
-- 코드 작성/수정 직후 정적 분석을 **테스트보다 먼저** 돌린다. 통과 후에만 필요한 테스트를 타겟 실행.
-  - **Dart/Flutter (`analysis_options.yaml`에 `plugins:` 있는 repo):** 게이트는 VS Code/Cursor **Problems**와 동일 소스인 `dart analyze`다 (`riverpod_lint`, `clean_architecture_linter` 등). **`flutter analyze`만으로 통과 선언·PR 금지** — 플러그인 진단을 놓쳐 Problems가 남은 채로 CI green이 된다. Multica/Codex/Cursor 에이전트도 동일. SoT는 repo 종류로 갈린다. **sentinel 없는 repo:** `dart analyze --fatal-infos`(또는 그것을 호출하는 `./scripts/verify.sh` / `--quick`)의 exit 0이 통과 증거다. **lint sentinel(`lib/zz_lint_sentinel/`)이 있는 repo:** 통과 증거는 `bash scripts/analyze.sh`의 exit 0뿐이고, `verify.sh`는 그 래퍼를 호출할 때만 인정한다. `scripts/analyze.sh`는 clean_architecture_linter `tools/lint_sentinel/check.sh`의 사본이며, 래퍼가 아직 없으면 그 파일을 `scripts/analyze.sh`로 복사한 뒤 호출한다. sentinel이 있는 repo에서만 단독 `dart analyze`는 통과 증거가 아니다: 플러그인이 전달되면 sentinel 2행(`riverpod_keep_alive`·`presentation_no_throw`, 경로 `lib/zz_lint_sentinel/`)만 허용 진단이고 그 외는 0건이어야 하며, 0행·exit 0은 깨끗함이 아니라 플러그인 미수신(실패, 재시도는 래퍼가 수행)이다.
-  - **Dart/Flutter (`plugins:` 없는 repo):** 플러그인 진단이 없으므로 게이트는 `dart analyze --fatal-infos`(또는 그것을 호출하는 `./scripts/verify.sh`) exit 0. `--fatal-infos` 없는 `dart analyze`와 `flutter analyze --no-fatal-infos` 결과는 통과 증거로 쓰지 않는다.
-  - TS/Node: `tsc --noEmit` + eslint · Python: `ruff`+`mypy`
-- analyze 이슈(Problems)는 test 전에 **0건**(sentinel repo는 위 2행 제외). "flutter analyze OK"만 증거로 쓰지 않는다.
-- 실행 검증도 전체가 아니라 바뀐 부분만 타겟한다.
+- 코드 수정 직후 정적 분석을 먼저 돌리고, 0건이면 바뀐 부분만 테스트한다.
+- Dart/Flutter 통과 증거는 `dart analyze --fatal-infos`(또는 이를 호출하는 `./scripts/verify.sh`) exit 0이다. `flutter analyze`나 `--fatal-infos` 없는 `dart analyze`만으로 통과 선언·PR 금지.
+- 단, sentinel(`lib/zz_lint_sentinel/`)이 있는 repo는 `bash scripts/analyze.sh`(또는 이를 호출하는 `verify.sh`) exit 0만 증거다. 단독 `dart analyze`의 0행·exit 0은 플러그인 미수신(실패)이다. sentinel 2행만 허용한다.
+- TS/Node: `tsc --noEmit` + eslint · Python: `ruff`+`mypy`. 상세: workspace `policies/guardrails.md` § Verification discipline.
 <!-- END agent-verify-discipline -->
 
 ## PR 작성 규율 (org 템플릿 준수)
 <!-- BEGIN agent-pr-discipline (managed) -->
 - `clean_architecture_linter`는 public package다. branch, commit, PR title/body/comment, release note 등 public GitHub metadata에 private Multica `ITT-*` key를 넣지 않는다.
 - PR 본문은 org template를 사용하고 workspace `pr-fetch-template-ittae.sh` → validate → `pr-create-ittae.sh --body-file` 경로로 생성한다. private Multica 이슈 키는 public metadata에 넣지 않는다. 해당 없는 섹션은 지우고, "미확인" 또는 "해당 없음" placeholder는 쓰지 않는다.
-- 한 스토리이고 effective 800 cap 안이면 workspace `scripts/git/pr-create-ittae.sh` 단일 PR. 레이어가 여러 개이거나 그 cap을 넘기면 workspace `scripts/git/stack-submit-ittae.sh`만 사용한다. bare `gh stack submit`와 브랜치 인자 `gh stack link`는 금지. 정본: workspace `policies/ittae-gh-stack.md`.
+- 한 스토리는 workspace `scripts/git/pr-create-ittae.sh` 단일 PR이고, 크기 상한(workspace `policies/ittae-pr-size-hard-cap.md`)을 넘으면 나눠서 연다. 여러 레이어를 나눠 올릴 때는(선택) workspace `scripts/git/stack-submit-ittae.sh`만 사용한다. bare `gh stack submit`와 브랜치 인자 `gh stack link`는 금지. 정본: workspace `policies/ittae-gh-stack.md`.
 - 브랜치는 `<type>/<slug>`(ITT key 없음, 예: `fix/lint-false-positive`). `pr-create-ittae.sh`가 다른 이름을 거절한다.
 - 실제 검증 명령·결과와 미검증 범위, public API/lint semantics risk, rollback을 본문에 기록한다.
 - PR은 ready까지 전환하되 agent가 merge, approve, force-push, protection 변경을 하지 않는다. 이 package는 human merge only다.
